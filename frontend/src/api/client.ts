@@ -4,9 +4,12 @@ import axios, { AxiosError } from 'axios';
 // 1. VITE_API_URL if set at build time (trailing slash trimmed, /api appended if missing)
 // 2. Netlify host -> same-origin '/api' (redirected to Netlify Functions)
 // 3. Local dev host -> local backend on port 3000
-// 4. Any other production host (e.g. Vercel) -> the Render backend.
-//    NEVER fall back to localhost in production: every API call would fail.
-const PRODUCTION_API_URL = 'https://store-manager-api.onrender.com/api';
+// 4. Any other production host -> same-origin '/api'.
+//    NEVER hardcode a guessed backend domain: store-manager-api.onrender.com
+//    turned out NOT to be this app's backend (its /health 404s and it returns
+//    a foreign {"detail":"Not Found"} body), which broke the deployed UI.
+//    On Vercel, set VITE_API_URL to the real backend at build time, or add a
+//    /api rewrite to it in vercel.json. On Netlify, '/api' hits the functions.
 
 const resolveApiBaseUrl = (): string => {
   const configured = import.meta.env?.VITE_API_URL?.trim();
@@ -19,7 +22,7 @@ const resolveApiBaseUrl = (): string => {
   if (hostname === 'localhost' || hostname === '127.0.0.1') {
     return 'http://localhost:3000/api';
   }
-  return PRODUCTION_API_URL;
+  return '/api';
 };
 
 const API_BASE_URL = resolveApiBaseUrl();

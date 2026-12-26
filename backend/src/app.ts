@@ -7,6 +7,7 @@ import morgan from 'morgan';
 import { setupSwagger } from './config/swagger';
 import { apiRoutes } from './routes';
 import { errorHandler, notFound } from './middleware/errorHandler';
+import { prisma } from './config/database';
 
 const app = express();
 app.disable('x-powered-by');
@@ -89,6 +90,29 @@ app.use(errorHandler);
 
 // Start server only if not in test mode
 if (process.env.NODE_ENV !== 'test') {
+  // Self-healing schema for round-3 coupon columns/table on existing
+  // databases that never ran `prisma db push`. Idempotent; failures are
+  // logged, not fatal (the migration may already be applied).
+  const ensureSchema = async (): Promise<void> => {
+    const statements = [
+      `ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon_code TEXT`,
+      `ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount_amount DOUBLE PRECISION NOT NULL DEFAULT 0`,
+      `CREATE TABLE IF NOT EXISTS coupons (
+         id SERIAL PRIMARY KEY,
+         user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+         code TEXT NOT NULL, type TEXT NOT NULL, value DOUBLE PRECISION NOT NULL,
+         min_order_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+         usage_limit INTEGER, usage_count INTEGER NOT NULL DEFAULT 0,
+         expires_at TIMESTAMPTZ, is_active BOOLEAN NOT NULL DEFAULT true,
+         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+         UNIQUE (user_id, code))`,
+    ];
+    for (const stmt of statements) await prisma.$executeRawUnsafe(stmt);
+  };
+  ensureSchema().catch((e: Error) =>
+    console.error('ensureSchema failed:', e.message)
+  );
   app.listen(PORT, () => {
     console.log(`🚀 Server running on http://localhost:${PORT}`);
     console.log(`📚 API Docs: http://localhost:${PORT}/api-docs`);

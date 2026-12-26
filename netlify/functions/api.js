@@ -35,6 +35,7 @@ app.use(cors({
   credentials: true
 }));
 app.use(express.json());
+app.use(async (_req, _res, next) => { await ensureSchema(); next(); });
 
 // Helper: execute query
 async function query(text, params) {
@@ -44,6 +45,35 @@ async function query(text, params) {
   } finally {
     client.release();
   }
+}
+
+// Self-healing schema: round-3 coupons added columns/table that existing
+// Supabase databases don't have until a migration runs. Without them every
+// order query fails. Idempotent DDL, once per function instance.
+let schemaReady = null;
+function ensureSchema() {
+  if (!schemaReady) {
+    schemaReady = (async () => {
+      await query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon_code TEXT`);
+      await query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount_amount DOUBLE PRECISION NOT NULL DEFAULT 0`);
+      await query(`CREATE TABLE IF NOT EXISTS coupons (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        code TEXT NOT NULL,
+        type TEXT NOT NULL,
+        value DOUBLE PRECISION NOT NULL,
+        min_order_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+        usage_limit INTEGER,
+        usage_count INTEGER NOT NULL DEFAULT 0,
+        expires_at TIMESTAMPTZ,
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (user_id, code)
+      )`);
+    })().catch((e) => { schemaReady = null; console.error('ensureSchema failed', e.message); });
+  }
+  return schemaReady;
 }
 
 function requireJwtSecret() {
