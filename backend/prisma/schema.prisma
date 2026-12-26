@@ -20,6 +20,7 @@ model User {
   products      Product[]
   orders        Order[]
   deliveryRates DeliveryRate[]
+  coupons       Coupon[]
 
   @@index([email])
   @@index([apiKey])
@@ -81,6 +82,8 @@ model Order {
   productUnitPrice Float    @map("product_unit_price")
   deliveryType     String   @map("delivery_type")
   deliveryFee      Float    @map("delivery_fee")
+  couponCode       String?  @map("coupon_code")
+  discountAmount   Float    @default(0) @map("discount_amount")
   totalAmount      Float    @map("total_amount")
   status           String   @default("pending")
   createdAt        DateTime @default(now()) @map("created_at")
@@ -95,4 +98,29 @@ model Order {
   @@index([createdAt])
   @@index([userId, status])
   @@map("orders")
+}
+
+model Coupon {
+  id             Int       @id @default(autoincrement())
+  userId         Int       @map("user_id")
+  // Stored uppercase; uniqueness is per tenant (see @@unique below).
+  code           String
+  // 'percent' | 'fixed' — validated in the app layer, like Order.status.
+  type           String
+  // Percent (1-100) when type = 'percent', amount in DZD when 'fixed'.
+  value          Float
+  minOrderAmount Float     @default(0) @map("min_order_amount")
+  usageLimit     Int?      @map("usage_limit")
+  usageCount     Int       @default(0) @map("usage_count")
+  expiresAt      DateTime? @map("expires_at")
+  isActive       Boolean   @default(true) @map("is_active")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, code])
+  @@index([userId])
+  @@index([userId, isActive])
+  @@map("coupons")
 }

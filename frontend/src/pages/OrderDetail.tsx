@@ -155,6 +155,24 @@ export const OrderDetail: React.FC = () => {
                   {Number(order.productUnitPrice).toLocaleString()} د.ج
                 </span>
               </div>
+              {Number(order.discountAmount ?? 0) > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <span>
+                    خصم الكوبون
+                    {order.couponCode && (
+                      <>
+                        {' ('}
+                        <span dir="ltr" className="font-mono font-semibold">{order.couponCode}</span>
+                        {')'}
+                      </>
+                    )}
+                    :
+                  </span>
+                  <span className="font-mono font-bold">
+                    -{Number(order.discountAmount).toLocaleString()} د.ج
+                  </span>
+                </div>
+              )}
               <div className="border-t border-slate-200/80 pt-2 flex justify-between items-center">
                 <span className="font-bold text-slate-800">المجموع الكلي:</span>
                 <span className="text-lg font-black text-emerald-600 font-mono">

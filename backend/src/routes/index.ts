@@ -6,6 +6,8 @@ import { deliveryRoutes } from './delivery.routes';
 import { settingsRoutes } from './settings.routes';
 import { dashboardRoutes } from './dashboard.routes';
 import { customerRoutes } from './customers.routes';
+import { couponRoutes } from './coupons.routes';
+import { publicRoutes } from './public.routes';
 import { v1Routes } from './v1';
 import { defaultLimiter } from '../middleware/rateLimiter';
 
@@ -34,6 +36,12 @@ apiRoutes.use('/delivery', deliveryRoutes);
 
 // Settings (JWT protected)
 apiRoutes.use('/settings', settingsRoutes);
+
+// Coupons (JWT protected)
+apiRoutes.use('/coupons', couponRoutes);
+
+// Public storefront (no auth; POSTs additionally rate-limited in the router)
+apiRoutes.use('/public', publicRoutes);
 
 // n8n API v1 (API Key protected)
 apiRoutes.use('/v1', v1Routes);

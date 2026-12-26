@@ -1,5 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../config/database';
+import {
+  evaluateCoupon,
+  normalizeCouponCode,
+  roundMoney,
+} from '../utils/coupon';
 import {
   createOrderSchema,
   updateOrderStatusSchema,
@@ -8,6 +14,58 @@ import { sendSuccess, sendCreated } from '../utils/response';
 import { AppError } from '../middleware/errorHandler';
 
 export type OrderStatus = 'pending' | 'processing' | 'out_for_delivery' | 'delivered' | 'cancelled';
+
+/**
+ * Atomically claim one coupon use inside an order transaction.
+ * The conditional updateMany re-checks active/expiry/usage-limit against
+ * the live row, so two concurrent orders cannot both take the last use:
+ * the loser matches 0 rows and the whole transaction rolls back.
+ * (Prisma cannot compare usageCount < usageLimit column-to-column, so the
+ * fetched usageLimit is passed as a constant; the condition is still
+ * evaluated against the current row at update time.)
+ */
+async function claimCouponUsage(
+  tx: Prisma.TransactionClient,
+  coupon: { id: number; userId: number; code: string; usageLimit: number | null },
+  now: Date = new Date()
+): Promise<void> {
+  const claimed = await tx.coupon.updateMany({
+    where: {
+      id: coupon.id,
+      userId: coupon.userId,
+      code: coupon.code,
+      isActive: true,
+      OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      ...(coupon.usageLimit !== null && {
+        usageCount: { lt: coupon.usageLimit },
+      }),
+    },
+    data: { usageCount: { increment: 1 } },
+  });
+  if (claimed.count === 0) {
+    throw new AppError(
+      'Coupon is no longer available (inactive, expired, or usage limit reached).',
+      422,
+      'COUPON_EXHAUSTED'
+    );
+  }
+}
+
+/**
+ * Release one coupon use when an order is cancelled. Floored at 0 and a
+ * no-op if the coupon was deleted in the meantime (the order keeps its
+ * couponCode/discountAmount snapshot either way).
+ */
+async function releaseCouponUsage(
+  tx: Prisma.TransactionClient,
+  userId: number,
+  couponCode: string
+): Promise<void> {
+  await tx.coupon.updateMany({
+    where: { userId, code: couponCode, usageCount: { gt: 0 } },
+    data: { usageCount: { decrement: 1 } },
+  });
+}
 
 /**
  * GET /api/orders
@@ -157,6 +215,11 @@ export async function updateOrderStatus(
             isOutOfStock: false,
           },
         });
+
+        // Give the coupon use back (floored at 0).
+        if (order.couponCode) {
+          await releaseCouponUsage(tx, userId, order.couponCode);
+        }
       }
 
       // If re-activating a cancelled order, deduct stock again
@@ -193,6 +256,24 @@ export async function updateOrderStatus(
           where: { id: order.productId },
           data: { isOutOfStock: (after?.stockQuantity ?? 0) === 0 },
         });
+
+        // Re-claim the coupon use released on cancellation, with the same
+        // conditional check as order creation: if the coupon has since
+        // been deleted, deactivated, expired or exhausted, reactivation
+        // fails and the transaction (incl. the stock deduction) rolls back.
+        if (order.couponCode) {
+          const coupon = await tx.coupon.findUnique({
+            where: { userId_code: { userId, code: order.couponCode } },
+          });
+          if (!coupon) {
+            throw new AppError(
+              'Coupon used by this order no longer exists.',
+              422,
+              'COUPON_INVALID'
+            );
+          }
+          await claimCouponUsage(tx, coupon);
+        }
       }
 
       return tx.order.update({
@@ -229,7 +310,8 @@ export async function createOrderDashboard(
 }
 
 /**
- * Shared order creation transaction used by both dashboard and n8n API.
+ * Shared order creation transaction used by the dashboard, the n8n API
+ * and the public storefront.
  */
 export async function createOrderTransaction(
   userId: number,
@@ -241,6 +323,7 @@ export async function createOrderTransaction(
     productId: number;
     quantity: number;
     deliveryType: 'home' | 'desk';
+    couponCode?: string;
   }
 ) {
   return prisma.$transaction(async (tx) => {
@@ -249,11 +332,8 @@ export async function createOrderTransaction(
     });
 
     if (!product) {
-      throw new AppError(
-        'Product not found or does not belong to your account.',
-        404,
-        'PRODUCT_NOT_FOUND'
-      );
+      // Neutral wording: this transaction also serves the public storefront.
+      throw new AppError('Product not found.', 404, 'PRODUCT_NOT_FOUND');
     }
 
     if (input.quantity <= 0) {
@@ -289,7 +369,34 @@ export async function createOrderTransaction(
         ? Number(deliveryRate.homeDeliveryPrice)
         : Number(deliveryRate.deskDeliveryPrice);
 
-    const totalAmount = unitPrice * input.quantity + deliveryFee;
+    const subtotal = roundMoney(unitPrice * input.quantity);
+
+    // Optional coupon: validate against the subtotal, then atomically
+    // claim one use in this same transaction (rolls back with the order
+    // if anything later fails, e.g. the stock deduction).
+    let couponCode: string | null = null;
+    let discountAmount = 0;
+    const requestedCode = input.couponCode
+      ? normalizeCouponCode(input.couponCode)
+      : '';
+    if (requestedCode) {
+      const coupon = await tx.coupon.findUnique({
+        where: { userId_code: { userId, code: requestedCode } },
+      });
+      const evaluation = evaluateCoupon(coupon, subtotal);
+      if (!coupon || !evaluation.valid) {
+        throw new AppError(
+          evaluation.message,
+          422,
+          evaluation.code ?? 'COUPON_INVALID'
+        );
+      }
+      await claimCouponUsage(tx, coupon);
+      couponCode = coupon.code;
+      discountAmount = evaluation.discountAmount;
+    }
+
+    const totalAmount = roundMoney(subtotal - discountAmount + deliveryFee);
 
     // Create the order
     const order = await tx.order.create({
@@ -305,6 +412,8 @@ export async function createOrderTransaction(
         productUnitPrice: unitPrice,
         deliveryType: input.deliveryType,
         deliveryFee,
+        couponCode,
+        discountAmount,
         totalAmount,
         status: 'pending',
       },

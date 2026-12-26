@@ -33,11 +33,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const savedToken = localStorage.getItem('token');
       if (savedToken) {
         try {
-          const res = await authApi.getMe();
+          // Cap the wait so a sleeping/unreachable server cannot block the UI
+          // indefinitely; the cached user (if any) is shown meanwhile.
+          const res = await Promise.race([
+            authApi.getMe(),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => {
+                const timeoutError = new Error('auth check timed out') as Error & {
+                  isNetworkError?: boolean;
+                };
+                timeoutError.isNetworkError = true;
+                reject(timeoutError);
+              }, 8000)
+            ),
+          ]);
           setUser(res.data);
           localStorage.setItem('user', JSON.stringify(res.data));
-        } catch {
-          logout();
+        } catch (err: any) {
+          // Only an explicit 401 ends the session. On network errors/timeouts
+          // keep the cached user instead of logging out.
+          if (err?.status === 401) {
+            logout();
+          }
         }
       }
       setLoading(false);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { optionalCouponCodeSchema } from './coupon.validator';
 
 export const createOrderSchema = z.object({
   customerName: z
@@ -34,6 +35,8 @@ export const createOrderSchema = z.object({
   deliveryType: z.enum(['home', 'desk'], {
     errorMap: () => ({ message: 'Delivery type must be either "home" or "desk"' }),
   }),
+  // Optional discount code; normalized to uppercase, '' means none.
+  couponCode: optionalCouponCodeSchema,
 });
 
 export const updateOrderStatusSchema = z.object({

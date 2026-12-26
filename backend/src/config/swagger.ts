@@ -107,6 +107,8 @@ Use the \`x-api-key: YOUR_API_KEY\` header for \`/api/v1/\` endpoints.
       { name: 'Orders', description: 'Order management (JWT required)' },
       { name: 'Delivery', description: 'Delivery rates management (JWT required)' },
       { name: 'Settings', description: 'User settings (JWT required)' },
+      { name: 'Coupons', description: 'Discount coupons (JWT required)' },
+      { name: 'Public Storefront', description: 'Customer-facing store API (no auth)' },
       { name: 'v1 Products', description: 'n8n: Product API (API Key required)' },
       { name: 'v1 Orders', description: 'n8n: Order API (API Key required)' },
       { name: 'v1 Delivery', description: 'n8n: Delivery API (API Key required)' },

@@ -58,10 +58,11 @@ export const Orders: React.FC = () => {
       return;
     }
     const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const header = ['رقم الطلب','العميل','الهاتف','الولاية','العنوان','المنتج','الكمية','سعر الوحدة','رسوم التوصيل','المجموع','الحالة','التاريخ'];
+    const header = ['رقم الطلب','العميل','الهاتف','الولاية','العنوان','المنتج','الكمية','سعر الوحدة','رسوم التوصيل','كوبون الخصم','قيمة الخصم','المجموع','الحالة','التاريخ'];
     const rows = orders.map((o: any) => [
       o.id, o.customerName, o.customerPhone, o.wilayaName, o.address,
       o.product?.name ?? '', o.quantity, o.productUnitPrice, o.deliveryFee,
+      o.couponCode ?? '', o.discountAmount ?? 0,
       o.totalAmount, o.status, new Date(o.createdAt).toLocaleString('ar-DZ'),
     ].map(esc).join(','));
     const blob = new Blob(['\uFEFF' + [header.map(esc).join(','), ...rows].join('\n')],
@@ -173,6 +174,18 @@ export const Orders: React.FC = () => {
                       <td className="px-6 py-4 font-mono font-semibold">{order.quantity}</td>
                       <td className="px-6 py-4 font-bold text-slate-900 font-mono">
                         {Number(order.totalAmount).toLocaleString()} د.ج
+                        {Number(order.discountAmount ?? 0) > 0 && (
+                          <span className="block text-xs font-semibold text-emerald-700">
+                            خصم {Number(order.discountAmount).toLocaleString()} د.ج
+                            {order.couponCode && (
+                              <>
+                                {' ('}
+                                <span dir="ltr">{order.couponCode}</span>
+                                {')'}
+                              </>
+                            )}
+                          </span>
+                        )}
                       </td>
                       <td className="px-6 py-4">
                         <StatusBadge status={order.status} />

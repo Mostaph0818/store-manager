@@ -12,6 +12,8 @@ import { OrderDetail } from './pages/OrderDetail';
 import { Delivery } from './pages/Delivery';
 import { Settings } from './pages/Settings';
 import { Customers } from './pages/Customers';
+import { Coupons } from './pages/Coupons';
+import { Storefront } from './pages/Storefront';
 
 export const App: React.FC = () => {
   return (
@@ -35,6 +37,9 @@ export const App: React.FC = () => {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
 
+          {/* Public Storefront (no auth, outside the protected Layout) */}
+          <Route path="/store/:username" element={<Storefront />} />
+
           {/* Protected Dashboard Routes */}
           <Route path="/" element={<Layout />}>
             <Route index element={<Dashboard />} />
@@ -42,6 +47,7 @@ export const App: React.FC = () => {
             <Route path="orders" element={<Orders />} />
             <Route path="orders/:id" element={<OrderDetail />} />
             <Route path="customers" element={<Customers />} />
+            <Route path="coupons" element={<Coupons />} />
             <Route path="delivery" element={<Delivery />} />
             <Route path="settings" element={<Settings />} />
           </Route>

@@ -6,6 +6,7 @@ import {
   ShoppingCart,
   Truck,
   Users,
+  TicketPercent,
   Settings,
   LogOut,
   X,
@@ -23,6 +24,7 @@ const navItems = [
   { to: '/products', label: 'المنتجات والمخزون', icon: Package },
   { to: '/orders', label: 'الطلبات', icon: ShoppingCart },
   { to: '/customers', label: 'العملاء', icon: Users },
+  { to: '/coupons', label: 'الكوبونات', icon: TicketPercent },
   { to: '/delivery', label: 'أسعار التوصيل (69 ولاية)', icon: Truck },
   { to: '/settings', label: 'الإعدادات و API', icon: Settings },
 ];

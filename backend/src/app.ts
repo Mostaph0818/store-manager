@@ -23,14 +23,28 @@ app.use(
 );
 
 // CORS
+// Explicit allowlist from CORS_ORIGIN (comma-separated), plus any
+// https://<app>.vercel.app deployment of the frontend, plus localhost for
+// dev when CORS_ORIGIN is unset. The matched origin is reflected back
+// (never '*' — that is invalid together with credentials: true).
+// Disallowed origins raise 'Not allowed by CORS', which errorHandler turns
+// into a clean JSON 403 (code CORS_ERROR) instead of a 500.
 const allowedOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
+  ? process.env.CORS_ORIGIN.split(',')
+      .map((o) => o.trim().replace(/\/+$/, ''))
+      .filter(Boolean)
   : ['http://localhost:5173', 'http://localhost:3001'];
+
+const VERCEL_ORIGIN_PATTERN = /^https:\/\/[a-z0-9-]+\.vercel\.app$/i;
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (
+        !origin ||
+        allowedOrigins.includes(origin.replace(/\/+$/, '')) ||
+        VERCEL_ORIGIN_PATTERN.test(origin)
+      ) {
         callback(null, true);
       } else {
         callback(new Error('Not allowed by CORS'));

@@ -31,6 +31,7 @@ export const ordersApi = {
     productId: number;
     quantity: number;
     deliveryType: 'home' | 'desk';
+    couponCode?: string;
   }): Promise<{ success: boolean; data: Order; message?: string }> => {
     const res = await apiClient.post('/orders', data);
     return res.data;

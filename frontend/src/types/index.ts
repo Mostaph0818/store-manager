@@ -48,6 +48,8 @@ export interface Order {
   productUnitPrice: number | string;
   deliveryType: 'home' | 'desk';
   deliveryFee: number | string;
+  couponCode?: string | null;
+  discountAmount?: number | string;
   totalAmount: number | string;
   status: OrderStatus;
   createdAt: string;
@@ -83,6 +85,61 @@ export interface DashboardStats {
   totalRevenue: number | string;
   inventoryValue: number | string;
   recentOrders: Order[];
+}
+
+export type CouponType = 'percent' | 'fixed';
+
+export interface Coupon {
+  id: number;
+  code: string;
+  type: CouponType;
+  value: number | string;
+  minOrderAmount: number | string;
+  usageLimit: number | null;
+  usageCount: number;
+  expiresAt: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CouponValidateResult {
+  valid: boolean;
+  discountAmount: number;
+  message?: string;
+  /** Rejection reason code when valid is false (e.g. COUPON_EXPIRED) */
+  code?: string;
+}
+
+export interface PublicProduct {
+  id: number;
+  name: string;
+  description?: string | null;
+  category?: string | null;
+  imageUrl?: string | null;
+  sellingPrice: number | string;
+  stockQuantity: number;
+  isOutOfStock: boolean;
+}
+
+export interface PublicDeliveryRate {
+  wilayaCode: string;
+  wilayaName: string;
+  homeDeliveryPrice: number | string;
+  deskDeliveryPrice: number | string;
+}
+
+export interface PublicStoreData {
+  store: { username: string };
+  products: PublicProduct[];
+  deliveryRates: PublicDeliveryRate[];
+}
+
+export interface PublicOrderResult {
+  orderId: number;
+  totalAmount: number | string;
+  discountAmount?: number | string;
+  status: OrderStatus;
 }
 
 export interface Pagination {

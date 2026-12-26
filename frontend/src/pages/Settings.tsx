@@ -2,13 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { settingsApi } from '../api/settings.api';
 import { User } from '../types';
 import { ConfirmModal } from '../components/ConfirmModal';
-import { Key, Copy, RefreshCw, AlertTriangle, Check, ShieldCheck } from 'lucide-react';
+import { Key, Copy, RefreshCw, AlertTriangle, Check, ShieldCheck, Store, ExternalLink } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export const Settings: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [copiedStoreLink, setCopiedStoreLink] = useState(false);
   const [isConfirmRegenOpen, setIsConfirmRegenOpen] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [newApiKey, setNewApiKey] = useState<string | null>(null);
@@ -35,6 +36,22 @@ export const Settings: React.FC = () => {
     setCopied(true);
     toast.success('تم نسخ مفتاح API بنجاح');
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const storefrontUrl = user?.username
+    ? `${window.location.origin}/store/${encodeURIComponent(user.username)}`
+    : '';
+
+  const handleCopyStoreLink = async () => {
+    if (!storefrontUrl) return;
+    try {
+      await navigator.clipboard.writeText(storefrontUrl);
+      setCopiedStoreLink(true);
+      toast.success('تم نسخ رابط المتجر');
+      setTimeout(() => setCopiedStoreLink(false), 2000);
+    } catch {
+      toast.error('تعذّر نسخ الرابط');
+    }
   };
 
   const handleRegenerate = async () => {
@@ -85,6 +102,45 @@ export const Settings: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Public Storefront Link Card */}
+      {user?.username && (
+        <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 sm:p-8 space-y-4">
+          <h2 className="text-base font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-4">
+            <Store className="w-5 h-5 text-emerald-600" />
+            رابط متجرك العام
+          </h2>
+          <p className="text-sm text-slate-500">
+            شارك هذا الرابط مع عملائك ليتصفحوا منتجاتك ويطلبوا مباشرة، مع الدفع عند الاستلام
+            وإمكانية استعمال كوبونات الخصم.
+          </p>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              readOnly
+              dir="ltr"
+              value={storefrontUrl}
+              className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 font-mono text-xs text-slate-700 outline-none select-all text-left"
+            />
+            <button
+              onClick={handleCopyStoreLink}
+              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 flex-shrink-0 shadow-sm"
+            >
+              {copiedStoreLink ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              <span>{copiedStoreLink ? 'تم النسخ' : 'نسخ الرابط'}</span>
+            </button>
+            <a
+              href={storefrontUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="px-4 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 flex-shrink-0"
+            >
+              <ExternalLink className="w-4 h-4" />
+              <span>فتح المتجر</span>
+            </a>
+          </div>
+        </div>
+      )}
 
       {/* API Key Card */}
       <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 sm:p-8 space-y-6">

@@ -25,7 +25,14 @@ export const Login: React.FC = () => {
       toast.success('تم تسجيل الدخول بنجاح');
       navigate('/');
     } catch (err: any) {
-      toast.error(err.message || 'فشل تسجيل الدخول');
+      if (err?.isNetworkError) {
+        toast.error(
+          'تعذر الاتصال بالخادم، قد يكون الخادم بصدد الاستيقاظ. انتظر لحظات وحاول مجددًا',
+          { duration: 6000 }
+        );
+      } else {
+        toast.error(err.message || 'فشل تسجيل الدخول، تحقق من البريد وكلمة المرور');
+      }
     } finally {
       setLoading(false);
     }
@@ -55,7 +62,11 @@ export const Login: React.FC = () => {
                 toast.success('تم تسجيل الدخول عبر حساب Google بنجاح!');
                 navigate('/');
               } catch (err: any) {
-                toast.error(err.message || 'فشل تسجيل الدخول باستخدام Google');
+                toast.error(
+                  err?.isNetworkError
+                    ? 'تعذر الاتصال بالخادم، انتظر لحظات وحاول مجددًا'
+                    : err.message || 'فشل تسجيل الدخول باستخدام Google'
+                );
               }
             }}
             onError={() => {

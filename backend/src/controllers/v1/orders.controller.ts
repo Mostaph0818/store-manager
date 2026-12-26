@@ -47,6 +47,9 @@ import { sendCreated } from '../../utils/response';
  *                 type: string
  *                 enum: [home, desk]
  *                 example: home
+ *               coupon_code:
+ *                 type: string
+ *                 example: WELCOME10
  *     responses:
  *       201:
  *         description: Order created successfully
@@ -77,6 +80,7 @@ export async function createOrder(
       productId: rawBody.productId || rawBody.product_id,
       quantity: rawBody.quantity,
       deliveryType: rawBody.deliveryType || rawBody.delivery_type,
+      couponCode: rawBody.couponCode || rawBody.coupon_code,
     };
 
     const input = createOrderSchema.parse(normalizedBody);

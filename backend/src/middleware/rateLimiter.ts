@@ -25,6 +25,20 @@ export const authLimiter = rateLimit({
   },
 });
 
+// Public storefront writes (order creation / coupon validation, no auth):
+// strict per-IP limit on top of the default limiter that covers GETs.
+export const publicPostLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many requests, please try again later.',
+    code: 'RATE_LIMIT_EXCEEDED',
+  },
+});
+
 // API key endpoints: rate limit by API key, not IP
 export const apiKeyLimiter = rateLimit({
   windowMs: 60 * 1000,
