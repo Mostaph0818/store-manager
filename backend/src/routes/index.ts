@@ -5,6 +5,7 @@ import { orderRoutes } from './orders.routes';
 import { deliveryRoutes } from './delivery.routes';
 import { settingsRoutes } from './settings.routes';
 import { dashboardRoutes } from './dashboard.routes';
+import { customerRoutes } from './customers.routes';
 import { v1Routes } from './v1';
 import { defaultLimiter } from '../middleware/rateLimiter';
 
@@ -18,6 +19,9 @@ apiRoutes.use('/auth', authRoutes);
 
 // Dashboard (JWT protected)
 apiRoutes.use('/dashboard', dashboardRoutes);
+
+// Customers directory (JWT protected)
+apiRoutes.use('/customers', customerRoutes);
 
 // Product management (JWT protected)
 apiRoutes.use('/products', productRoutes);

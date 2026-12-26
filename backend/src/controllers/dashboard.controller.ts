@@ -25,6 +25,7 @@ export async function getDashboardStats(
       deliveredLast14,
       topProductGroups,
       lowStockProducts,
+      deliveredForProfit,
       statusGroups,
     ] = await Promise.all([
       // Total products
@@ -88,6 +89,14 @@ export async function getDashboardStats(
         take: 10,
       }),
 
+      prisma.order.findMany({
+        where: { userId, status: 'delivered' },
+        select: {
+          quantity: true, totalAmount: true, deliveryFee: true,
+          product: { select: { costPrice: true } },
+        },
+      }),
+
       prisma.order.groupBy({
         by: ['status'],
         where: { userId },
@@ -126,6 +135,17 @@ export async function getDashboardStats(
       revenue: Number(g._sum.totalAmount || 0),
     }));
 
+    // Gross profit on delivered orders: product margin only
+    // (delivery fee is pass-through, excluded from both sides).
+    const grossProfit = deliveredForProfit.reduce((acc, o) => {
+      const productRevenue = Number(o.totalAmount) - Number(o.deliveryFee);
+      return acc + productRevenue - Number(o.product.costPrice) * o.quantity;
+    }, 0);
+    const deliveredCount = deliveredForProfit.length;
+    const averageOrderValue = deliveredCount
+      ? Number(salesAggregate._sum.totalAmount || 0) / deliveredCount
+      : 0;
+
     const ordersByStatus: Record<string, number> = {};
     for (const g of statusGroups) ordersByStatus[g.status] = g._count._all;
 
@@ -134,6 +154,9 @@ export async function getDashboardStats(
       topProducts,
       lowStockProducts,
       ordersByStatus,
+      grossProfit,
+      averageOrderValue,
+      deliveredOrders: deliveredCount,
       totalProducts,
       outOfStockProducts,
       totalOrders,

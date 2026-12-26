@@ -11,6 +11,7 @@ import { Orders } from './pages/Orders';
 import { OrderDetail } from './pages/OrderDetail';
 import { Delivery } from './pages/Delivery';
 import { Settings } from './pages/Settings';
+import { Customers } from './pages/Customers';
 
 export const App: React.FC = () => {
   return (
@@ -40,6 +41,7 @@ export const App: React.FC = () => {
             <Route path="products" element={<Products />} />
             <Route path="orders" element={<Orders />} />
             <Route path="orders/:id" element={<OrderDetail />} />
+            <Route path="customers" element={<Customers />} />
             <Route path="delivery" element={<Delivery />} />
             <Route path="settings" element={<Settings />} />
           </Route>

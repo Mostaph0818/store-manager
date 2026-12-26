@@ -77,6 +77,20 @@ export const Dashboard: React.FC = () => {
       bgColor: 'bg-emerald-50 text-emerald-700',
     },
     {
+      title: 'الربح الإجمالي (المستلمة)',
+      value: `${Number(stats?.grossProfit || 0).toLocaleString()} د.ج`,
+      icon: TrendingUp,
+      color: 'from-emerald-600 to-green-600',
+      bgColor: 'bg-emerald-50 text-emerald-700',
+    },
+    {
+      title: 'متوسط قيمة الطلب',
+      value: `${Math.round(Number(stats?.averageOrderValue || 0)).toLocaleString()} د.ج`,
+      icon: ShoppingCart,
+      color: 'from-blue-600 to-indigo-600',
+      bgColor: 'bg-blue-50 text-blue-600',
+    },
+    {
       title: 'قيمة المخزون الحالي',
       value: `${Number(stats?.inventoryValue || 0).toLocaleString()} د.ج`,
       icon: DollarSign,

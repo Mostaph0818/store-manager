@@ -59,6 +59,11 @@ export interface Order {
   };
 }
 
+export interface Customer {
+  name: string; phone: string; wilayaName: string;
+  orders: number; deliveredOrders: number; totalSpent: number; lastOrderAt: string;
+}
+
 export interface SalesDay { date: string; orders: number; revenue: number; }
 export interface TopProduct { productId: number; name: string; quantity: number; revenue: number; }
 export interface LowStockProduct { id: number; name: string; stockQuantity: number; }
@@ -68,6 +73,9 @@ export interface DashboardStats {
   topProducts?: TopProduct[];
   lowStockProducts?: LowStockProduct[];
   ordersByStatus?: Record<string, number>;
+  grossProfit?: number;
+  averageOrderValue?: number;
+  deliveredOrders?: number;
   totalProducts: number;
   outOfStockProducts: number;
   totalOrders: number;
