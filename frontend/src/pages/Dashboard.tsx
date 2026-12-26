@@ -114,6 +114,65 @@ export const Dashboard: React.FC = () => {
         })}
       </div>
 
+      {/* Analytics: sales chart + top products + low stock */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+          <h2 className="text-lg font-bold text-slate-800">مبيعات آخر 14 يوم</h2>
+          <p className="text-xs text-slate-400 mt-0.5">الطلبات المستلمة فقط</p>
+          {stats?.salesLast14Days && stats.salesLast14Days.some((d) => d.revenue > 0) ? (
+            <div className="mt-6 flex items-end gap-1.5 h-36" dir="ltr">
+              {stats.salesLast14Days.map((d) => {
+                const max = Math.max(...stats.salesLast14Days!.map((x) => x.revenue), 1);
+                return (
+                  <div key={d.date} className="flex-1 flex flex-col items-center gap-1" title={`${d.date}: ${d.revenue.toLocaleString()} د.ج (${d.orders} طلب)`}>
+                    <div className="w-full rounded-t-md bg-emerald-500/90 hover:bg-emerald-600 transition-colors" style={{ height: `${Math.max(3, (d.revenue / max) * 120)}px` }} />
+                    <span className="text-[9px] text-slate-400 font-mono">{d.date.slice(8)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="text-center py-12 text-slate-400 text-sm">لا مبيعات مستلمة في آخر 14 يوم بعد.</div>
+          )}
+        </div>
+
+        <div className="space-y-5">
+          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+            <h2 className="text-base font-bold text-slate-800">الأكثر مبيعًا</h2>
+            {stats?.topProducts && stats.topProducts.length > 0 ? (
+              <ul className="mt-4 space-y-3 text-sm">
+                {stats.topProducts.map((p) => (
+                  <li key={p.productId} className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-slate-700 truncate">{p.name}</span>
+                    <span className="text-xs text-slate-400 flex-shrink-0">{p.quantity} قطعة · {p.revenue.toLocaleString()} د.ج</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-4 text-sm text-slate-400">لا بيانات بعد.</p>
+            )}
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+            <h2 className="text-base font-bold text-slate-800">تنبيه مخزون منخفض</h2>
+            {stats?.lowStockProducts && stats.lowStockProducts.length > 0 ? (
+              <ul className="mt-4 space-y-3 text-sm">
+                {stats.lowStockProducts.map((p) => (
+                  <li key={p.id} className="flex items-center justify-between gap-2">
+                    <Link to="/products" className="font-medium text-slate-700 truncate hover:text-emerald-700">{p.name}</Link>
+                    <span className={`text-xs font-bold flex-shrink-0 ${p.stockQuantity === 0 ? 'text-rose-600' : 'text-amber-600'}`}>
+                      {p.stockQuantity === 0 ? 'نفد' : `بقي ${p.stockQuantity}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-4 text-sm text-slate-400">المخزون سليم، لا تنبيهات.</p>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* Recent Orders Section */}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="p-6 border-b border-slate-100 flex items-center justify-between">

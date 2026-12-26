@@ -22,6 +22,10 @@ export async function getDashboardStats(
       recentOrders,
       salesAggregate,
       inventoryProducts,
+      deliveredLast14,
+      topProductGroups,
+      lowStockProducts,
+      statusGroups,
     ] = await Promise.all([
       // Total products
       prisma.product.count({ where: { userId } }),
@@ -56,6 +60,39 @@ export async function getDashboardStats(
         where: { userId },
         select: { costPrice: true, stockQuantity: true },
       }),
+
+      // Delivered orders in the last 14 days (sales chart)
+      prisma.order.findMany({
+        where: {
+          userId,
+          status: 'delivered',
+          createdAt: { gte: new Date(Date.now() - 13 * 24 * 60 * 60 * 1000) },
+        },
+        select: { createdAt: true, totalAmount: true },
+      }),
+
+      // Top products by delivered quantity
+      prisma.order.groupBy({
+        by: ['productId'],
+        where: { userId, status: 'delivered' },
+        _sum: { quantity: true, totalAmount: true },
+        orderBy: { _sum: { quantity: 'desc' } },
+        take: 5,
+      }),
+
+      // Low-stock alert list (<= 5 units, still sellable)
+      prisma.product.findMany({
+        where: { userId, stockQuantity: { lte: 5 } },
+        select: { id: true, name: true, stockQuantity: true },
+        orderBy: { stockQuantity: 'asc' },
+        take: 10,
+      }),
+
+      prisma.order.groupBy({
+        by: ['status'],
+        where: { userId },
+        _count: { _all: true },
+      }),
     ]);
 
     // Calculate inventory value
@@ -63,7 +100,40 @@ export async function getDashboardStats(
       return acc + Number(p.costPrice) * p.stockQuantity;
     }, 0);
 
+    // Build a continuous 14-day series (zero-filled)
+    const salesLast14Days = Array.from({ length: 14 }, (_, i) => {
+      const d = new Date(Date.now() - (13 - i) * 24 * 60 * 60 * 1000);
+      return { date: d.toISOString().slice(0, 10), orders: 0, revenue: 0 };
+    });
+    const byDate = new Map(salesLast14Days.map((d) => [d.date, d]));
+    for (const o of deliveredLast14) {
+      const bucket = byDate.get(o.createdAt.toISOString().slice(0, 10));
+      if (bucket) {
+        bucket.orders += 1;
+        bucket.revenue += Number(o.totalAmount);
+      }
+    }
+
+    const topProductNames = await prisma.product.findMany({
+      where: { id: { in: topProductGroups.map((g) => g.productId) } },
+      select: { id: true, name: true },
+    });
+    const nameById = new Map(topProductNames.map((p) => [p.id, p.name]));
+    const topProducts = topProductGroups.map((g) => ({
+      productId: g.productId,
+      name: nameById.get(g.productId) || `منتج #${g.productId}`,
+      quantity: g._sum.quantity || 0,
+      revenue: Number(g._sum.totalAmount || 0),
+    }));
+
+    const ordersByStatus: Record<string, number> = {};
+    for (const g of statusGroups) ordersByStatus[g.status] = g._count._all;
+
     sendSuccess(res, {
+      salesLast14Days,
+      topProducts,
+      lowStockProducts,
+      ordersByStatus,
       totalProducts,
       outOfStockProducts,
       totalOrders,

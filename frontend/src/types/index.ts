@@ -2,7 +2,7 @@ export interface User {
   id: number;
   username: string;
   email: string;
-  apiKey?: string;
+  hasApiKey?: boolean;
   createdAt?: string;
 }
 
@@ -59,7 +59,15 @@ export interface Order {
   };
 }
 
+export interface SalesDay { date: string; orders: number; revenue: number; }
+export interface TopProduct { productId: number; name: string; quantity: number; revenue: number; }
+export interface LowStockProduct { id: number; name: string; stockQuantity: number; }
+
 export interface DashboardStats {
+  salesLast14Days?: SalesDay[];
+  topProducts?: TopProduct[];
+  lowStockProducts?: LowStockProduct[];
+  ordersByStatus?: Record<string, number>;
   totalProducts: number;
   outOfStockProducts: number;
   totalOrders: number;

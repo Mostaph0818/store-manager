@@ -31,18 +31,26 @@ async function query(text, params) {
   }
 }
 
+function requireJwtSecret() {
+  if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET not configured');
+  return process.env.JWT_SECRET;
+}
+function hashApiKey(k) {
+  return 'sha256:' + crypto.createHash('sha256').update(k, 'utf8').digest('hex');
+}
+
 // Helper: generate JWT
 function generateToken(user) {
   return jwt.sign(
     { userId: user.id, email: user.email },
-    process.env.JWT_SECRET || 'fallback-secret',
+    requireJwtSecret(),
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
 }
 
 // Helper: verify JWT
 function verifyToken(token) {
-  return jwt.verify(token, process.env.JWT_SECRET || 'fallback-secret');
+  return jwt.verify(token, requireJwtSecret());
 }
 
 // Health check
@@ -77,8 +85,8 @@ app.post('/api/auth/register', async (req, res) => {
     }
 
     // Create user
-    const passwordHash = await bcrypt.hash(password, 10);
-    const apiKey = `sm_${crypto.randomBytes(32).toString('hex')}`;
+    const passwordHash = await bcrypt.hash(password, 12);
+    const apiKey = hashApiKey(`sm_${crypto.randomBytes(32).toString('hex')}`);
 
     const result = await query(
       'INSERT INTO users (username, email, password_hash, api_key) VALUES ($1, $2, $3, $4) RETURNING id, username, email',
@@ -354,10 +362,25 @@ app.get('/api/settings', async (req, res) => {
     if (!token) return res.status(401).json({ success: false, message: 'No token' });
 
     const decoded = verifyToken(token);
-    const result = await query('SELECT api_key, email, username FROM users WHERE id = $1', [decoded.userId]);
-    res.json({ success: true, data: result.rows[0] });
+    const result = await query('SELECT id, email, username, created_at FROM users WHERE id = $1', [decoded.userId]);
+    // API key is stored hashed and never returned here.
+    res.json({ success: true, data: { ...result.rows[0], hasApiKey: true } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message || 'خطأ في الخادم' });
+  }
+});
+
+// Settings - Regenerate API Key (plaintext shown once)
+app.post('/api/settings/regenerate-api-key', async (req, res) => {
+  try {
+    const token = req.headers.authorization?.split(' ')[1];
+    if (!token) return res.status(401).json({ success: false, message: 'No token' });
+    const decoded = verifyToken(token);
+    const apiKey = `sm_${crypto.randomBytes(32).toString('hex')}`;
+    await query('UPDATE users SET api_key = $1 WHERE id = $2', [hashApiKey(apiKey), decoded.userId]);
+    res.json({ success: true, data: { apiKey }, message: 'API key regenerated. The old key is now invalid.' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'خطأ في الخادم' });
   }
 });
 

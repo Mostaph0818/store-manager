@@ -35,12 +35,12 @@ beforeAll(async () => {
 
   // Get API keys
   const settingsA = await request(app)
-    .get('/api/settings')
+    .post('/api/settings/regenerate-api-key')
     .set('Authorization', `Bearer ${userAToken}`);
   userAApiKey = settingsA.body.data.apiKey;
 
   const settingsB = await request(app)
-    .get('/api/settings')
+    .post('/api/settings/regenerate-api-key')
     .set('Authorization', `Bearer ${userBToken}`);
   userBApiKey = settingsB.body.data.apiKey;
 

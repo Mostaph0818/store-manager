@@ -1,13 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../config/database';
+import { hashApiKey, isValidApiKeyFormat } from '../utils/apiKey';
 
 /**
- * API Key authentication middleware for n8n integrations.
- * Reads x-api-key header, validates it against the database,
- * and attaches the authenticated user to req.user.
- *
- * SECURITY: The user identity is ALWAYS derived from the API key,
- * never from any value in the request body or query params.
+ * API Key authentication for n8n integrations (x-api-key header).
+ * Keys are stored only as SHA-256 hashes; lookup is by hash of the
+ * presented key. Legacy plaintext rows are accepted once and upgraded
+ * to the hashed form on first successful use, so existing keys keep
+ * working. Attempts are rate-limited by apiKeyLimiter (routes/v1).
+ * Identity always comes from the key, never from body/query values.
  */
 export async function apiKeyAuth(
   req: Request,
@@ -16,7 +17,7 @@ export async function apiKeyAuth(
 ): Promise<void> {
   const apiKey = req.headers['x-api-key'];
 
-  if (!apiKey || typeof apiKey !== 'string') {
+  if (!isValidApiKeyFormat(apiKey)) {
     res.status(401).json({
       success: false,
       message: 'API key is required. Include x-api-key header in your request.',
@@ -26,10 +27,27 @@ export async function apiKeyAuth(
   }
 
   try {
-    const user = await prisma.user.findUnique({
-      where: { apiKey },
-      select: { id: true, username: true, email: true, apiKey: true },
+    const hashed = hashApiKey(apiKey);
+    let user = await prisma.user.findUnique({
+      where: { apiKey: hashed },
+      select: { id: true, username: true, email: true },
     });
+
+    if (!user) {
+      // Legacy row: plaintext key stored before hashing was introduced.
+      const legacy = await prisma.user.findUnique({
+        where: { apiKey },
+        select: { id: true, username: true, email: true },
+      });
+      if (legacy) {
+        user = legacy;
+        await prisma.user.update({
+          where: { id: legacy.id },
+          data: { apiKey: hashed },
+          select: { id: true },
+        });
+      }
+    }
 
     if (!user) {
       res.status(401).json({
@@ -40,7 +58,6 @@ export async function apiKeyAuth(
       return;
     }
 
-    // req.user.id is the ONLY source of user identity for all subsequent queries
     req.user = user;
     next();
   } catch (error) {

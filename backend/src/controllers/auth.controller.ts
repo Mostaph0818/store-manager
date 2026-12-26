@@ -5,7 +5,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { randomBytes } from 'crypto';
 import { prisma } from '../config/database';
 import { registerSchema, loginSchema } from '../validators/auth.validator';
-import { generateApiKey } from '../utils/apiKey';
+import { generateApiKey, hashApiKey } from '../utils/apiKey';
 import { sendSuccess, sendCreated } from '../utils/response';
 import { AppError } from '../middleware/errorHandler';
 import { ALGERIAN_WILAYAS } from '../utils/wilayas';
@@ -65,7 +65,8 @@ export async function register(
 
     // Hash password with bcryptjs
     const passwordHash = await bcrypt.hash(input.password, 12);
-    const apiKey = generateApiKey();
+    // Only the hash is stored; plaintext is revealed once via Settings regeneration.
+    const apiKey = hashApiKey(generateApiKey());
 
     const user = await prisma.user.create({
       data: {
@@ -208,7 +209,7 @@ export async function googleAuth(
 
       // Unusable random password: Google accounts sign in via Google only.
       const passwordHash = await bcrypt.hash(randomBytes(32).toString('hex'), 12);
-      const apiKey = generateApiKey();
+      const apiKey = hashApiKey(generateApiKey());
 
       user = await prisma.user.create({
         data: { username, email: normalizedEmail, passwordHash, apiKey },

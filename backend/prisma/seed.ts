@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
-import { randomBytes } from 'crypto';
+import { randomBytes, createHash } from 'crypto';
 import { ALGERIAN_WILAYAS } from '../src/utils/wilayas';
 
 const prisma = new PrismaClient();
@@ -18,7 +18,8 @@ async function main() {
     console.warn('⚠️  Using default demo password. Set SEED_DEMO_PASSWORD and never seed demo data in production.');
   }
   const passwordHash = await bcrypt.hash(demoPassword, 12);
-  const apiKey = generateApiKey();
+  const apiKeyPlain = generateApiKey();
+  const apiKey = `sha256:${createHash('sha256').update(apiKeyPlain).digest('hex')}`;
 
   const user = await prisma.user.upsert({
     where: { email: 'demo@storemanager.local' },
@@ -32,6 +33,7 @@ async function main() {
   });
 
   console.log(`✅ Demo user: ${user.email}`);
+  console.log(`🔑 Demo API key (shown once): ${apiKeyPlain}`);
 
   // Create default products if not exists
   const products = [

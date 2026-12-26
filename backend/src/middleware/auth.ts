@@ -15,7 +15,6 @@ declare global {
         id: number;
         username: string;
         email: string;
-        apiKey: string;
       };
     }
   }
@@ -48,7 +47,7 @@ export async function jwtAuth(
     // Fetch fresh user data from DB — ensures account still exists
     const user = await prisma.user.findUnique({
       where: { id: payload.userId },
-      select: { id: true, username: true, email: true, apiKey: true },
+      select: { id: true, username: true, email: true },
     });
 
     if (!user) {

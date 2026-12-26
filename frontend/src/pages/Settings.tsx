@@ -11,6 +11,7 @@ export const Settings: React.FC = () => {
   const [copied, setCopied] = useState(false);
   const [isConfirmRegenOpen, setIsConfirmRegenOpen] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
+  const [newApiKey, setNewApiKey] = useState<string | null>(null);
 
   const fetchSettings = async () => {
     try {
@@ -29,8 +30,8 @@ export const Settings: React.FC = () => {
   }, []);
 
   const handleCopy = () => {
-    if (!user?.apiKey) return;
-    navigator.clipboard.writeText(user.apiKey);
+    if (!newApiKey) return;
+    navigator.clipboard.writeText(newApiKey);
     setCopied(true);
     toast.success('تم نسخ مفتاح API بنجاح');
     setTimeout(() => setCopied(false), 2000);
@@ -40,7 +41,7 @@ export const Settings: React.FC = () => {
     try {
       setRegenerating(true);
       const res = await settingsApi.regenerateApiKey();
-      setUser((prev) => (prev ? { ...prev, apiKey: res.data.apiKey } : null));
+      setNewApiKey(res.data.apiKey);
       toast.success('تم إنشاء مفتاح API جديد وإلغاء المفتاح القديم');
       setIsConfirmRegenOpen(false);
     } catch (err: any) {
@@ -108,17 +109,18 @@ export const Settings: React.FC = () => {
 
         {/* API Key Box */}
         <div className="space-y-2">
-          <label className="block text-xs font-bold text-slate-700">المفتاح الحالي</label>
+          <label className="block text-xs font-bold text-slate-700">{newApiKey ? 'المفتاح الجديد — انسخه الآن، لن يظهر مرة أخرى' : 'المفتاح الحالي (محمي، لا يُعرض)'}</label>
           <div className="flex items-center gap-2">
             <input
               type="text"
               readOnly
-              value={user?.apiKey || ''}
+              value={newApiKey || 'sm_••••••••••••••••••••••••••••••••'}
               className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 font-mono text-xs text-slate-700 outline-none select-all"
             />
             <button
               onClick={handleCopy}
-              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 flex-shrink-0 shadow-sm"
+              disabled={!newApiKey}
+              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 flex-shrink-0 shadow-sm"
             >
               {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
               <span>{copied ? 'تم النسخ' : 'نسخ المفتاح'}</span>

@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../config/database';
-import { generateApiKey } from '../utils/apiKey';
+import { generateApiKey, hashApiKey } from '../utils/apiKey';
 import { sendSuccess } from '../utils/response';
 import { AppError } from '../middleware/errorHandler';
 
@@ -18,20 +18,16 @@ export async function getSettings(
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        apiKey: true,
-        createdAt: true,
-      },
+      select: { id: true, username: true, email: true, createdAt: true },
     });
 
     if (!user) {
       throw new AppError('User not found.', 404, 'NOT_FOUND');
     }
 
-    sendSuccess(res, user);
+    // The key itself is never returned here: only its hash is stored,
+    // and the plaintext is shown once at regeneration time.
+    sendSuccess(res, { ...user, hasApiKey: true });
   } catch (error) {
     next(error);
   }
@@ -50,13 +46,14 @@ export async function regenerateApiKey(
     const userId = req.user!.id;
     const newApiKey = generateApiKey();
 
-    const user = await prisma.user.update({
+    await prisma.user.update({
       where: { id: userId },
-      data: { apiKey: newApiKey },
-      select: { id: true, username: true, email: true, apiKey: true },
+      data: { apiKey: hashApiKey(newApiKey) },
+      select: { id: true },
     });
 
-    sendSuccess(res, { apiKey: user.apiKey }, 'API key regenerated. The old key is now invalid.');
+    // Plaintext shown exactly once, in this response only.
+    sendSuccess(res, { apiKey: newApiKey }, 'API key regenerated. The old key is now invalid.');
   } catch (error) {
     next(error);
   }

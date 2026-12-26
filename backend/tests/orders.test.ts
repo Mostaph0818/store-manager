@@ -30,7 +30,7 @@ beforeAll(async () => {
 
   // Get API key
   const settings = await request(app)
-    .get('/api/settings')
+    .post('/api/settings/regenerate-api-key')
     .set('Authorization', `Bearer ${token}`);
   apiKey = settings.body.data.apiKey;
 
