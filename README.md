@@ -54,6 +54,7 @@
 ### Docker (موصى به)
 
 ```bash
+cp .env.example .env   # عدّل كلمة مرور قاعدة البيانات و JWT_SECRET
 docker compose up --build
 ```
 
@@ -160,3 +161,24 @@ WhatsApp/Telegram → AI Parser → فحص المنتج → جلب السعر �
 
 - [DEPLOYMENT.md](./DEPLOYMENT.md) — دليل النشر على Render + Vercel
 - [API Docs](http://localhost:3000/api-docs) — Swagger التفاعلي
+
+
+---
+
+## 🔒 ملاحظات الأمان والنشر
+
+- **لا ترفع ملف `.env` أبدًا** إلى Git. الأسرار تُضبط عبر متغيرات البيئة فقط
+  (`.env.example` في الجذر لـ Docker، و`backend/.env.example` للتطوير المحلي).
+- `JWT_SECRET` يجب أن يكون عشوائيًا وبطول 32 حرفًا على الأقل:
+  `openssl rand -hex 32`.
+- حساب الـ demo (`demo@storemanager.local`) مخصص للتطوير المحلي فقط —
+  لا تزرع بيانات demo في الإنتاج، وغيّر كلمة مروره عبر `SEED_DEMO_PASSWORD`.
+- كلمات المرور تُخزَّن بـ bcrypt (cost 12)، والـ JWT موقَّع بـ HS256،
+  ونقاط المصادقة محمية بـ Rate Limiting، والمخزون يُخصم ذرّيًا لمنع البيع الزائد.
+- قبل البيع/الإطلاق: فعّل HTTPS، راجع `CORS_ORIGIN` ليطابق نطاقك فقط،
+  وفعّل النسخ الاحتياطي لقاعدة البيانات.
+
+## 📦 تصدير البيانات
+
+من صفحة **الطلبات** يمكن تصدير الطلبات المعروضة إلى ملف CSV
+(يفتح مباشرة في Excel بالعربية) عبر زر «تصدير CSV».

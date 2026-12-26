@@ -43,7 +43,7 @@ export async function jwtAuth(
     const secret = process.env.JWT_SECRET;
     if (!secret) throw new Error('JWT_SECRET not configured');
 
-    const payload = jwt.verify(token, secret) as AuthPayload;
+    const payload = jwt.verify(token, secret, { algorithms: ['HS256'] }) as AuthPayload;
 
     // Fetch fresh user data from DB — ensures account still exists
     const user = await prisma.user.findUnique({

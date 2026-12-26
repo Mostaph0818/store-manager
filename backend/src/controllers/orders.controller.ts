@@ -29,8 +29,8 @@ export async function listOrders(
       limit = '20',
     } = req.query as Record<string, string>;
 
-    const pageNum = parseInt(page, 10) || 1;
-    const limitNum = Math.min(parseInt(limit, 10) || 20, 100);
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(Math.max(1, parseInt(limit, 10) || 20), 100);
     const skip = (pageNum - 1) * limitNum;
 
     const where: Record<string, unknown> = { userId };
@@ -42,7 +42,10 @@ export async function listOrders(
       where.wilayaCode = wilayaCode;
     }
     if (search) {
-      where.customerName = { contains: search };
+      where.OR = [
+        { customerName: { contains: search, mode: 'insensitive' } },
+        { customerPhone: { contains: search } },
+      ];
     }
 
     const [orders, total] = await Promise.all([
@@ -170,13 +173,25 @@ export async function updateOrderStatus(
           );
         }
 
-        const newQty = product.stockQuantity - order.quantity;
+        // Atomic conditional decrement: safe under concurrent orders.
+        const deducted = await tx.product.updateMany({
+          where: { id: order.productId, stockQuantity: { gte: order.quantity } },
+          data: { stockQuantity: { decrement: order.quantity } },
+        });
+        if (deducted.count === 0) {
+          throw new AppError(
+            'Insufficient stock to reactivate this order.',
+            422,
+            'INSUFFICIENT_STOCK'
+          );
+        }
+        const after = await tx.product.findUnique({
+          where: { id: order.productId },
+          select: { stockQuantity: true },
+        });
         await tx.product.update({
           where: { id: order.productId },
-          data: {
-            stockQuantity: newQty,
-            isOutOfStock: newQty === 0,
-          },
+          data: { isOutOfStock: (after?.stockQuantity ?? 0) === 0 },
         });
       }
 
@@ -298,14 +313,26 @@ export async function createOrderTransaction(
       },
     });
 
-    // Deduct stock
-    const newQuantity = product.stockQuantity - input.quantity;
+    // Deduct stock atomically: the conditional update prevents overselling
+    // when two orders for the last units arrive at the same time.
+    const deducted = await tx.product.updateMany({
+      where: { id: product.id, stockQuantity: { gte: input.quantity } },
+      data: { stockQuantity: { decrement: input.quantity } },
+    });
+    if (deducted.count === 0) {
+      throw new AppError(
+        'Insufficient stock for this order.',
+        422,
+        'INSUFFICIENT_STOCK'
+      );
+    }
+    const after = await tx.product.findUnique({
+      where: { id: product.id },
+      select: { stockQuantity: true },
+    });
     await tx.product.update({
       where: { id: product.id },
-      data: {
-        stockQuantity: newQuantity,
-        isOutOfStock: newQuantity === 0,
-      },
+      data: { isOutOfStock: (after?.stockQuantity ?? 0) === 0 },
     });
 
     return order;

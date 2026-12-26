@@ -105,9 +105,12 @@ export const Register: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">اسم المستخدم</label>
+            <label htmlFor="register-username" className="block text-xs font-bold text-slate-700 mb-1.5">اسم المستخدم</label>
             <div className="relative">
               <input
+                id="register-username"
+                name="username"
+                autoComplete="username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -120,9 +123,12 @@ export const Register: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">البريد الإلكتروني</label>
+            <label htmlFor="register-email" className="block text-xs font-bold text-slate-700 mb-1.5">البريد الإلكتروني</label>
             <div className="relative">
               <input
+                id="register-email"
+                name="email"
+                autoComplete="email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -135,9 +141,12 @@ export const Register: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">كلمة المرور (8 أحرف على الأقل)</label>
+            <label htmlFor="register-password" className="block text-xs font-bold text-slate-700 mb-1.5">كلمة المرور (8 أحرف على الأقل، حرف ورقم)</label>
             <div className="relative">
               <input
+                id="register-password"
+                name="password"
+                autoComplete="new-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

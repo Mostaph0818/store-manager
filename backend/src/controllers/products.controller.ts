@@ -19,13 +19,15 @@ export async function listProducts(
   try {
     const userId = req.user!.id;
     const search = req.query.search as string | undefined;
+    const category = req.query.category as string | undefined;
 
     const products = await prisma.product.findMany({
       where: {
         userId,
         ...(search && {
-          name: { contains: search,  },
+          name: { contains: search, mode: 'insensitive' as const },
         }),
+        ...(category && { category }),
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -174,6 +176,15 @@ export async function deleteProduct(
 
     if (!existing) {
       throw new AppError('Product not found.', 404, 'NOT_FOUND');
+    }
+
+    const orderCount = await prisma.order.count({ where: { productId: id } });
+    if (orderCount > 0) {
+      throw new AppError(
+        'لا يمكن حذف منتج لديه طلبات سابقة. يمكنك تصفير مخزونه بدلاً من ذلك.',
+        409,
+        'PRODUCT_HAS_ORDERS'
+      );
     }
 
     await prisma.product.delete({ where: { id } });

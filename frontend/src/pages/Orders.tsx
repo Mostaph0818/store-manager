@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ordersApi, OrdersFilter } from '../api/orders.api';
 import { Order, OrderStatus } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
-import { Search, Filter, Eye, ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
+import { Search, Filter, Eye, ChevronLeft, ChevronRight, ShoppingBag, Download } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const STATUS_OPTIONS: { label: string; value: OrderStatus | '' }[] = [
@@ -47,15 +47,50 @@ export const Orders: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchOrders(1);
+    const timer = setTimeout(() => fetchOrders(1), search ? 350 : 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, search, wilayaCode]);
+
+  const exportCsv = () => {
+    if (orders.length === 0) {
+      toast.error('لا توجد طلبات لتصديرها');
+      return;
+    }
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const header = ['رقم الطلب','العميل','الهاتف','الولاية','العنوان','المنتج','الكمية','سعر الوحدة','رسوم التوصيل','المجموع','الحالة','التاريخ'];
+    const rows = orders.map((o: any) => [
+      o.id, o.customerName, o.customerPhone, o.wilayaName, o.address,
+      o.product?.name ?? '', o.quantity, o.productUnitPrice, o.deliveryFee,
+      o.totalAmount, o.status, new Date(o.createdAt).toLocaleString('ar-DZ'),
+    ].map(esc).join(','));
+    const blob = new Blob(['\uFEFF' + [header.map(esc).join(','), ...rows].join('\n')],
+      { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('تم تصدير الطلبات');
+  };
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
         <h1 className="text-2xl font-black text-slate-800 tracking-tight">إدارة الطلبات</h1>
         <p className="text-sm text-slate-500 mt-1">متابعة وتحديث حالات طلبات العملاء الواردة</p>
+        </div>
+        <button
+          type="button"
+          onClick={exportCsv}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-md shadow-emerald-600/20 transition-all"
+        >
+          <Download className="w-4 h-4" />
+          تصدير CSV
+        </button>
       </div>
 
       {/* Filters Bar */}
@@ -65,7 +100,7 @@ export const Orders: React.FC = () => {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="بحث باسم العميل..."
+            placeholder="بحث باسم العميل أو رقم الهاتف..." aria-label="بحث في الطلبات"
             className="w-full pl-4 pr-10 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm"
           />
           <Search className="w-4 h-4 text-slate-400 absolute right-3 top-3 pointer-events-none" />

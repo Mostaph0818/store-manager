@@ -10,6 +10,7 @@ export const createOrderSchema = z.object({
     .string()
     .min(9, 'Phone number must be at least 9 digits')
     .max(20, 'Phone number must not exceed 20 characters')
+    .regex(/^[+0-9][0-9\s-]*$/, 'Phone number contains invalid characters')
     .trim(),
   wilayaCode: z
     .string()
@@ -28,7 +29,8 @@ export const createOrderSchema = z.object({
   quantity: z
     .number({ invalid_type_error: 'Quantity must be a number' })
     .int('Quantity must be an integer')
-    .positive('Quantity must be at least 1'),
+    .positive('Quantity must be at least 1')
+    .max(10000, 'Quantity is too large'),
   deliveryType: z.enum(['home', 'desk'], {
     errorMap: () => ({ message: 'Delivery type must be either "home" or "desk"' }),
   }),

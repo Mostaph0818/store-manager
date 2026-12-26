@@ -62,6 +62,14 @@ export function errorHandler(
       });
       return;
     }
+    if (err.code === 'P2003') {
+      res.status(409).json({
+        success: false,
+        message: 'This record is referenced by other data and cannot be deleted.',
+        code: 'REFERENCED_RECORD',
+      });
+      return;
+    }
     if (err.code === 'P2025') {
       res.status(404).json({
         success: false,

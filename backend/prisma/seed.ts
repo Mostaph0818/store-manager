@@ -13,7 +13,11 @@ async function main() {
   console.log('🌱 Starting database seed with 69 wilayas...');
 
   // Create demo user
-  const passwordHash = await bcrypt.hash('Demo@1234', 10);
+  const demoPassword = process.env.SEED_DEMO_PASSWORD || 'Demo@1234';
+  if (!process.env.SEED_DEMO_PASSWORD) {
+    console.warn('⚠️  Using default demo password. Set SEED_DEMO_PASSWORD and never seed demo data in production.');
+  }
+  const passwordHash = await bcrypt.hash(demoPassword, 12);
   const apiKey = generateApiKey();
 
   const user = await prisma.user.upsert({

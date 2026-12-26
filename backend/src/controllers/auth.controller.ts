@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { OAuth2Client } from 'google-auth-library';
+import { randomBytes } from 'crypto';
 import { prisma } from '../config/database';
 import { registerSchema, loginSchema } from '../validators/auth.validator';
 import { generateApiKey } from '../utils/apiKey';
@@ -63,7 +64,7 @@ export async function register(
     }
 
     // Hash password with bcryptjs
-    const passwordHash = await bcrypt.hash(input.password, 10);
+    const passwordHash = await bcrypt.hash(input.password, 12);
     const apiKey = generateApiKey();
 
     const user = await prisma.user.create({
@@ -86,7 +87,7 @@ export async function register(
     const token = jwt.sign(
       { userId: user.id, email: user.email },
       secret,
-      ({ expiresIn: process.env.JWT_EXPIRES_IN || '7d' } as any)
+      ({ expiresIn: process.env.JWT_EXPIRES_IN || '7d', algorithm: 'HS256' } as any)
     );
 
     sendCreated(res, { user, token }, 'تم إنشاء الحساب بنجاح.');
@@ -110,8 +111,13 @@ export async function login(
       where: { email: input.email },
     });
 
-    const passwordMatch =
-      user !== null && (await bcrypt.compare(input.password, user.passwordHash));
+    // Always run a bcrypt compare (dummy hash when user is absent) so
+    // response timing does not reveal whether the email exists.
+    const DUMMY_HASH = '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv';
+    const passwordMatch = await bcrypt.compare(
+      input.password,
+      user ? user.passwordHash : DUMMY_HASH
+    );
 
     if (!user || !passwordMatch) {
       throw new AppError(
@@ -127,7 +133,7 @@ export async function login(
     const token = jwt.sign(
       { userId: user.id, email: user.email },
       secret,
-      ({ expiresIn: process.env.JWT_EXPIRES_IN || '7d' } as any)
+      ({ expiresIn: process.env.JWT_EXPIRES_IN || '7d', algorithm: 'HS256' } as any)
     );
 
     sendSuccess(
@@ -178,7 +184,10 @@ export async function googleAuth(
       throw new AppError('Invalid Google token payload.', 401, 'INVALID_GOOGLE_TOKEN');
     }
 
-    const { email, name, sub: googleId } = payload;
+    if (payload.email_verified === false) {
+      throw new AppError('Google email is not verified.', 401, 'EMAIL_NOT_VERIFIED');
+    }
+    const { email, name } = payload;
     const normalizedEmail = email.toLowerCase().trim();
 
     // Find or create user
@@ -197,8 +206,8 @@ export async function googleAuth(
         counter++;
       }
 
-      const randomPassword = `google_${googleId}_${Math.random()}`;
-      const passwordHash = await bcrypt.hash(randomPassword, 10);
+      // Unusable random password: Google accounts sign in via Google only.
+      const passwordHash = await bcrypt.hash(randomBytes(32).toString('hex'), 12);
       const apiKey = generateApiKey();
 
       user = await prisma.user.create({
@@ -214,7 +223,7 @@ export async function googleAuth(
     const token = jwt.sign(
       { userId: user.id, email: user.email },
       secret,
-      ({ expiresIn: process.env.JWT_EXPIRES_IN || '7d' } as any)
+      ({ expiresIn: process.env.JWT_EXPIRES_IN || '7d', algorithm: 'HS256' } as any)
     );
 
     sendSuccess(

@@ -11,19 +11,27 @@ export const createProductSchema = z.object({
     .max(1000, 'Description must not exceed 1000 characters')
     .trim()
     .optional(),
-  barcode: z.string().trim().optional(),
-  category: z.string().trim().optional(),
-  imageUrl: z.string().url('Invalid image URL').optional().or(z.literal('')),
+  barcode: z.string().trim().max(64).optional(),
+  category: z.string().trim().max(100).optional(),
+  imageUrl: z
+    .string()
+    .url('Invalid image URL')
+    .refine((u) => u.startsWith('https://') || u.startsWith('http://'), 'Image URL must start with http(s)://')
+    .optional()
+    .or(z.literal('')),
   costPrice: z
     .number({ invalid_type_error: 'Cost price must be a number' })
-    .nonnegative('Cost price cannot be negative'),
+    .nonnegative('Cost price cannot be negative')
+    .max(100_000_000, 'Cost price is too large'),
   sellingPrice: z
     .number({ invalid_type_error: 'Selling price must be a number' })
-    .positive('Selling price must be greater than 0'),
+    .positive('Selling price must be greater than 0')
+    .max(100_000_000, 'Selling price is too large'),
   stockQuantity: z
     .number({ invalid_type_error: 'Stock quantity must be a number' })
     .int('Stock quantity must be an integer')
-    .nonnegative('Stock quantity cannot be negative'),
+    .nonnegative('Stock quantity cannot be negative')
+    .max(1_000_000, 'Stock quantity is too large'),
 });
 
 export const updateProductSchema = createProductSchema.partial();
